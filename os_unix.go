@@ -1,6 +1,6 @@
 //go:build unix
 
-package db0201
+package main
 
 import (
 	"os"

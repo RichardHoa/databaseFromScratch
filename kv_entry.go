@@ -1,4 +1,4 @@
-package db0201
+package main
 
 import (
 	"encoding/binary"
