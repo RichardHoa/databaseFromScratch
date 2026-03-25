@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"testing"
 
@@ -47,7 +48,40 @@ func TestKVBasic(t *testing.T) {
 	_, ok, err = kv.Get([]byte("k1"))
 	assert.True(t, !ok && err == nil)
 	val, ok, err = kv.Get([]byte("k2"))
+	fmt.Println(kv)
 	assert.True(t, string(val) == "v2" && ok && err == nil)
+}
+
+func TestKVUpdateMode(t *testing.T) {
+	kv := KV{}
+	kv.log.FileName = ".test_db"
+	defer os.Remove(kv.log.FileName)
+
+	os.Remove(kv.log.FileName)
+	err := kv.Open()
+	assert.Nil(t, err)
+	defer kv.Close()
+
+	updated, err := kv.SetEx([]byte("k1"), []byte("v1"), ModeUpdate)
+	assert.True(t, !updated && err == nil)
+
+	updated, err = kv.SetEx([]byte("k1"), []byte("v1"), ModeUpdate)
+	assert.True(t, !updated && err == nil)
+
+	updated, err = kv.SetEx([]byte("k1"), []byte("v1"), ModeInsert)
+	assert.True(t, updated && err == nil)
+
+	updated, err = kv.SetEx([]byte("k1"), []byte("xx"), ModeInsert)
+	assert.True(t, !updated && err == nil)
+
+	updated, err = kv.SetEx([]byte("k1"), []byte("yy"), ModeUpdate)
+	assert.True(t, updated && err == nil)
+
+	updated, err = kv.SetEx([]byte("k1"), []byte("zz"), ModeUpsert)
+	assert.True(t, updated && err == nil)
+
+	updated, err = kv.SetEx([]byte("k2"), []byte("tt"), ModeUpsert)
+	assert.True(t, updated && err == nil)
 }
 
 func TestKVRecovery(t *testing.T) {

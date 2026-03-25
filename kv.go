@@ -1,8 +1,6 @@
 package main
 
-import (
-	"bytes"
-)
+import "bytes"
 
 type KV struct {
 	log Log
@@ -41,26 +39,50 @@ func (kv *KV) Get(key []byte) (val []byte, ok bool, err error) {
 	return
 }
 
-func (kv *KV) Set(key []byte, val []byte) (updated bool, err error) {
-	prev, _ := kv.mem[string(key)]
-	if bytes.Equal(prev, val) {
-		return false, nil
+type UpdateMode int
+
+const (
+	ModeUpsert UpdateMode = 0 // insert or update
+	ModeInsert UpdateMode = 1 // insert new
+	ModeUpdate UpdateMode = 2 // update existing
+)
+
+func (kv *KV) SetEx(key []byte, val []byte, mode UpdateMode) (updated bool, err error) {
+
+	prev, ok := kv.mem[string(key)]
+	switch mode {
+	case ModeUpsert:
+		break
+	case ModeInsert:
+		if ok {
+			return false, nil
+		}
+	case ModeUpdate:
+		if !ok  || bytes.Equal(prev,val){
+			return false, nil
+		}
+	default:
+		panic("Unidentified mode")
 	}
 
 	kv.mem[string(key)] = val
-	entry := Entry{
-		key:     key,
-		val:     val,
-		deleted: false,
+	updated = true
+
+	if updated {
+		err = kv.log.Write(&Entry{key: key, val: val})
+		if err != nil {
+			return false, err
+		}
 	}
 
-	err = kv.log.Write(&entry)
-	if err != nil {
-		return false, err
-	}
+	return updated, nil
 
-	return true, nil
 }
+
+func (kv *KV) Set(key []byte, val []byte) (updated bool, err error) {
+	return kv.SetEx(key, val, ModeUpsert)
+}
+
 
 func (kv *KV) Del(key []byte) (deleted bool, err error) {
 	_, ok := kv.mem[string(key)]
